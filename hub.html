@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude Hub - Dynamic 3D Interactive Interface</title>
+  <script src="https://unpkg.com/three@0.158.0/build/three.module.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 100%);
+      color: #ffffff;
+      transition: background 0.5s ease;
+    }
+    .light {
+      background: linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%);
+      color: #111827;
+    }
+    .app-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .particles {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 200px;
+      height: 200px;
+      background: radial-gradient(circle, rgba(99,102,241,0.1) 0%, transparent 70%);
+      border-radius: 50%;
+      animation: pulse 3s infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+    @keyframes pulse {
+      0%,100% { transform: scale(1); opacity: 0.3; }
+      50% { transform: scale(1.5); opacity: 0.8; }
+    }
+    #canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+    .ui-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px;
+    }
+    .hub-header {
+      pointer-events: auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .hub-title h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, #6366f1, #8b5cf6, #ec4899);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 4px;
+    }
+    .hub-subtitle { color: #9ca3af; font-size: 0.875rem; margin-top: 4px; }
+    .hub-profile { display: flex; align-items: center; gap: 1rem; cursor: pointer; }
+    .profile-name { font-weight: 500; display: block; }
+    .profile-alias { color: #9ca3af; font-size: 0.75rem; }
+    .theme-toggle { position: absolute; top: 20px; right: 20px; pointer-events: auto; }
+    .theme-toggle button {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255,255,255,0.1);
+      color: #e5e7eb; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      font-size: 1.25rem; transition: all 0.2s; border: none;
+    }
+    .hub-footer {
+      pointer-events: auto;
+      max-width: 1200px;
+      margin: 0 auto; padding: 20px;
+    }
+    .skills-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .skill-card {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid rgba(255,255,255,0.1);
+      transition: transform 0.3s, box-shadow 0.3s;
+      cursor: pointer;
+    }
+    .skill-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    .skill-card h3 { font-size: 1.1rem; margin-bottom: 8px; }
+    .skill-card p { color: #9ca3af; font-size: 0.875rem; }
+    .hub-info { font-size: 0.75rem; color: #4b5563; text-align: center; }
+    .skill-card.light {
+      background: rgba(0,0,0,0.05);
+      border: 1px solid rgba(0,0,0,0.1);
+      color: #111827;
+    }
+    .skill-card.light p { color: #6b7280; }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div class="particles"></div>
+    <canvas id="canvas"></canvas>
+    <div class="ui-overlay">
+      <header class="hub-header">
+        <div>
+          <h1>Claude Hub</h1>
+          <p class="hub-subtitle">Dynamic AI Interface Center</p>
+        </div>
+        <div class="hub-profile">
+          <span class="profile-name">Salman Kabir</span>
+          <span class="profile-alias">(Rex / Supreme Leader)</span>
+        </div>
+      </header>
+      <footer class="hub-footer">
+        <div class="skills-grid">
+          <div class="skill-card" data-skill="browser-automation">
+            <h3>🛠️ Browser Automation</h3>
+            <p>Web scraping, form automation, data extraction</p>
+          </div>
+          <div class="skill-card" data-skill="web-search">
+            <h3>🔍 Web Search</h3>
+            <p>Web browsing, search queries, information retrieval</p>
+          </div>
+          <div class="skill-card" data-skill="hub-ui-builder">
+            <h3>🎨 Hub UI Builder</h3>
+            <p>Build 3D interactive hub interfaces</p>
+          </div>
+          <div class="skill-card" data-skill="skill-hunter">
+            <h3>🎯 Skill Hunter</h3>
+            <p>Find and install Claude Code skills</p>
+          </div>
+          <div class="skill-card" data-skill="claude-hub">
+            <h3>🧠 Claude Hub</h3>
+            <p>Manage sessions & context</p>
+          </div>
+          <div class="skill-card" data-skill="workflow">
+            <h3>🔄 Workflow</h3>
+            <p>Run automated workflows</p>
+          </div>
+        </div>
+        <div class="hub-info">
+          <p>Built with React Three Fiber • GSAP • Framer Motion</p>
+          <p>Salmon, South Korea • Sejong University</p>
+        </div>
+      </footer>
+    </div>
+  </div>
+  <script>
+    // Three.js setup
+    const canvas = document.getElementById('canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x0a0a1a, 0);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0, 8);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.rotateSpeed = 0.5;
+    controls.maxPolarAngle = Math.PI / 2;
+    controls.minPolarAngle = 0;
+
+    const ambientLight = new THREE.AmbientLight(0x404040, 0.4);
+    scene.add(ambientLight);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    directionalLight.position.set(10, 10, 5);
+    scene.add(directionalLight);
+    const directionalLight2 = new THREE.DirectionalLight(0xffffff, 0.5);
+    directionalLight2.position.set(-10, -10, -5);
+    scene.add(directionalLight2);
+
+    // Particle starfield
+    const starGeometry = new THREE.BufferGeometry();
+    const starCount = 1000;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const phi = Math.acos(2 * Math.random() - 1);
+      const theta = 2 * Math.PI * Math.random();
+      const r = 50;
+      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+      starPositions[i * 3 + 2] = r * Math.cos(phi);
+    }
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMaterial = new THREE.PointsMaterial({ color: 0x6366f1, size: 0.3, opacity: 0.6, transparent: true });
+    const stars = new THREE.Points(starGeometry, starMaterial);
+    scene.add(stars);
+
+    // Central Hub
+    const hubGeometry = new THREE.SphereGeometry(1.2, 64, 64);
+    const hubMaterial = new THREE.MeshStandardMaterial({
+      color: 0x6366f1,
+      roughness: 0.1,
+      metalness: 0.8,
+      emissive: 0x222266,
+      emissiveIntensity: 0.5
+    });
+    const hub = new THREE.Mesh(hubGeometry, hubMaterial);
+    scene.add(hub);
+
+    // Orbiting Skill Cards
+    const skillCards = [];
+    const skills = [
+      { id: 'browser-automation', name: 'Browser Automation' },
+      { id: 'web-search', name: 'Web Search' },
+      { id: 'hub-ui-builder', name: 'Hub UI Builder' },
+      { id: 'skill-hunter', name: 'Skill Hunter' }
+    ];
+
+    skills.forEach((skill, index) => {
+      const group = new THREE.Group();
+      const geometry = new THREE.TorusGeometry(0.3, 0.05, 8, 16);
+      const material = new THREE.MeshStandardMaterial({
+        color: 0x6366f1,
+        emissive: 0x333366,
+        emissiveIntensity: 0.5,
+        transparent: true,
+        opacity: 0.8
+      });
+      const torus = new THREE.Mesh(geometry, material);
+      group.add(torus);
+      scene.add(group);
+      skillCards.push({ group, skill, index });
+    });
+
+    // Animation loop
+    const clock = new THREE.Clock();
+    let autoRotateSpeed = 0.001;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      hub.rotation.y += 0.002;
+      hub.scale.setScalar(1 + Math.sin(elapsed * 2) * 0.02);
+
+      skillCards.forEach(({ group, index }) => {
+        const orbitRadius = 2.8;
+        const angle = (index / skillCards.length) * Math.PI * 2 + elapsed * autoRotateSpeed;
+        group.position.set(
+          Math.cos(angle) * orbitRadius,
+          Math.sin(elapsed * 0.5 + index) * 0.1,
+          Math.sin(angle) * orbitRadius
+        );
+        const scale = 1 + Math.sin(elapsed * 3 + index) * 0.05;
+        group.scale.setScalar(scale);
+      });
+
+      stars.rotation.y += 0.0002;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const themeToggle = document.querySelector('.theme-toggle button');
+    if (themeToggle) {
+      themeToggle.addEventListener('click', () => {
+        document.body.classList.toggle('light');
+        const isLight = document.body.classList.contains('light');
+        renderer.setClearColor(isLight ? 0xf8fafc : 0x0a0a1a, 0);
+      });
+    }
+
+    document.querySelectorAll('.skill-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const skillId = card.dataset.skill;
+        alert('Executing skill: ' + skillId);
+      });
+      card.addEventListener('mouseenter', () => {
+        autoRotateSpeed = 0.005;
+      });
+      card.addEventListener('mouseleave', () => {
+        autoRotateSpeed = 0.001;
+      });
+    });
+
+    console.log('🚀 Claude Hub 3D Interface Loaded');
+    console.log('User: Salman Kabir (Rex / Supreme Leader Salman)');
+  </script>
+  <script src="https://unpkg.com/three@0.158.0/examples/js/controls/OrbitControls.js"></script>
+</body>
+</html>

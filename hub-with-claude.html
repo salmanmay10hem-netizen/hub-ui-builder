@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude Hub - Dynamic 3D Interactive Interface</title>
+  <script src="https://unpkg.com/three@0.158.0/build/three.module.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      background: linear-gradient(135deg, #0a0a1a 0%, #1a1a2e 100%);
+      color: #ffffff;
+      transition: background 0.5s ease;
+    }
+    .light { background: linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%); color: #111827; }
+    .app-container { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+    .particles {
+      position: absolute; top: 50%; left: 50%;
+      width: 200px; height: 200px;
+      background: radial-gradient(circle, rgba(99,102,241,0.1) 0%, transparent 70%);
+      border-radius: 50%; animation: pulse 3s infinite; pointer-events: none; z-index: 0;
+    }
+    @keyframes pulse { 0%,100% { transform: scale(1); opacity: 0.3; } 50% { transform: scale(1.5); opacity: 0.8; } }
+    #canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+    .claude-panel {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(26, 26, 46, 0.95);
+      backdrop-filter: blur(12px); border-radius: 12px; padding: 20px;
+      max-width: 600px; width: 90%; pointer-events: auto; z-index: 3;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .claude-input { display: flex; gap: 10px; margin-bottom: 15px; }
+    .claude-input input {
+      flex: 1; padding: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.05); color: #ffffff; font-size: 0.875rem;
+    }
+    .claude-input input:focus { outline: 2px solid #6366f1; }
+    .claude-input button {
+      padding: 12px 20px; border-radius: 8px; background: linear-gradient(90deg, #6366f1, #8b5cf6);
+      border: none; color: #ffffff; cursor: pointer; font-weight: 500; transition: transform 0.2s;
+    }
+    .claude-input button:hover { transform: scale(1.05); }
+    .claude-input button:active { transform: scale(0.95); }
+    .claude-response {
+      background: rgba(0,0,0,0.3); border-radius: 8px; padding: 15px;
+      max-height: 200px; overflow-y: auto; font-size: 0.875rem; color: #e5e7eb;
+    }
+    .loading-indicator {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      padding: 20px;
+    }
+    .spinner {
+      width: 40px; height: 40px; border: 3px solid rgba(255,255,255,0.1);
+      border-top-color: #6366f1; border-radius: 50%; animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .ui-overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 2;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 20px;
+    }
+    .hub-header {
+      pointer-events: auto; display: flex; justify-content: space-between; align-items: center;
+      max-width: 1200px; margin: 0 auto;
+    }
+    .hub-title h1 {
+      font-size: 2rem; font-weight: 800;
+      background: linear-gradient(90deg, #6366f1, #8b5cf6, #ec4899);
+      background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 4px;
+    }
+    .hub-subtitle { color: #9ca3af; font-size: 0.875rem; margin-top: 4px; }
+    .hub-profile { display: flex; align-items: center; gap: 1rem; cursor: pointer; }
+    .profile-name { font-weight: 500; display: block; }
+    .profile-alias { color: #9ca3af; font-size: 0.75rem; }
+    .skills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+    .skill-card {
+      background: rgba(255,255,255,0.05); backdrop-filter: blur(12px);
+      border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.1);
+      transition: transform 0.3s, box-shadow 0.3s; cursor: pointer;
+    }
+    .skill-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    .skill-card h3 { font-size: 1.1rem; margin-bottom: 8px; }
+    .skill-card p { color: #9ca3af; font-size: 0.875rem; }
+    .hub-footer { pointer-events: auto; max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .hub-info { font-size: 0.75rem; color: #4b5563; text-align: center; }
+    .light .skill-card p, .light .hub-info { color: #6b7280; }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div class="particles"></div>
+    <canvas id="canvas"></canvas>
+    <div class="loading-indicator" id="loading">
+      <div class="spinner"></div>
+      <p>Loading Claude Hub...</p>
+    </div>
+    <div class="ui-overlay">
+      <header class="hub-header">
+        <div>
+          <h1>Claude Hub</h1>
+          <p class="hub-subtitle">Dynamic AI Interface Center</p>
+        </div>
+        <div class="hub-profile">
+          <span class="profile-name">Salman Kabir</span>
+          <span class="profile-alias">(Rex / Supreme Leader)</span>
+        </div>
+      </header>
+      <footer class="hub-footer">
+        <div class="skills-grid" id="skills-container"></div>
+        <div class="hub-info">
+          <p>Claude Code Integration • React Three Fiber • GSAP</p>
+          <p>Salmon, South Korea • Sejong University</p>
+        </div>
+      </footer>
+    </div>
+    <div class="claude-panel" id="claude-panel">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h3 style="color: #6366f1; font-size: 1.1rem;">🤖 Claude Code Command Interface</h3>
+        <button onclick="toggleCommandPanel()" style="background: none; border: none; color: #9ca3af; cursor: pointer; font-size: 1.2rem;">✕</button>
+      </div>
+      <div class="claude-input">
+        <input type="text" id="claude-input" placeholder="Enter Claude command (e.g., /skill browser-automation)" />
+        <button onclick="executeClaudeCommand()">Execute</button>
+      </div>
+      <div class="claude-response" id="claude-response"></div>
+    </div>
+  </div>
+  <script src="https://unpkg.com/three@0.158.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    // Three.js setup
+    const canvas = document.getElementById('canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x0a0a1a, 0);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0, 8);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.dampingFactor = 0.05;
+    controls.rotateSpeed = 0.5; controls.maxPolarAngle = Math.PI / 2; controls.minPolarAngle = 0;
+
+    const ambientLight = new THREE.AmbientLight(0x404040, 0.4);
+    scene.add(ambientLight);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    directionalLight.position.set(10, 10, 5); scene.add(directionalLight);
+    const directionalLight2 = new THREE.DirectionalLight(0xffffff, 0.5);
+    directionalLight2.position.set(-10, -10, -5); scene.add(directionalLight2);
+
+    // Particle starfield
+    const starGeometry = new THREE.BufferGeometry();
+    const starCount = 1000;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const phi = Math.acos(2 * Math.random() - 1);
+      const theta = 2 * Math.PI * Math.random();
+      const r = 50;
+      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+      starPositions[i * 3 + 2] = r * Math.cos(phi);
+    }
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMaterial = new THREE.PointsMaterial({ color: 0x6366f1, size: 0.3, opacity: 0.6, transparent: true });
+    const stars = new THREE.Points(starGeometry, starMaterial);
+    scene.add(stars);
+
+    // Central Hub
+    const hubGeometry = new THREE.SphereGeometry(1.2, 64, 64);
+    const hubMaterial = new THREE.MeshStandardMaterial({
+      color: 0x6366f1, roughness: 0.1, metalness: 0.8,
+      emissive: 0x222266, emissiveIntensity: 0.5
+    });
+    const hub = new THREE.Mesh(hubGeometry, hubMaterial);
+    scene.add(hub);
+
+    // Skill Cards Orbiting
+    const skillCards = [];
+    const skills = [
+      { id: 'browser-automation', name: 'Browser Automation', desc: 'Web scraping & automation' },
+      { id: 'web-search', name: 'Web Search', desc: 'Web browsing & search' },
+      { id: 'hub-ui-builder', name: 'Hub UI Builder', desc: 'Build 3D interfaces' },
+      { id: 'skill-hunter', name: 'Skill Hunter', desc: 'Discover Claude Code skills' }
+    ];
+
+    skills.forEach((skill, index) => {
+      const group = new THREE.Group();
+      const geometry = new THREE.TorusGeometry(0.3, 0.05, 8, 16);
+      const material = new THREE.MeshStandardMaterial({
+        color: 0x6366f1, emissive: 0x333366, emissiveIntensity: 0.5,
+        transparent: true, opacity: 0.8
+      });
+      const torus = new THREE.Mesh(geometry, material);
+      group.add(torus);
+      scene.add(group);
+      skillCards.push({ group, skill, index });
+    });
+
+    // Generate UI skill cards
+    const skillsContainer = document.getElementById('skills-container');
+    skills.forEach(skill => {
+      const card = document.createElement('div');
+      card.className = 'skill-card';
+      card.innerHTML = `<h3>${skill.name}</h3><p>${skill.desc}</p>`;
+      card.dataset.skill = skill.id;
+      skillsContainer.appendChild(card);
+    });
+
+    // Claude command execution
+    let commandHistory = [];
+    let commandIndex = -1;
+
+    async function executeClaudeCommand() {
+      const input = document.getElementById('claude-input');
+      const response = document.getElementById('claude-response');
+      const command = input.value.trim();
+
+      if (!command) return;
+
+      addMessage(`You: ${command}`, 'user');
+      commandHistory.push(command);
+      commandIndex = commandHistory.length - 1;
+      input.value = '';
+      addMessage('Claude: Processing your command...', 'claude');
+
+      // Show thinking indicator
+      const thinkingEl = document.createElement('div');
+      thinkingEl.id = 'thinking';
+      thinkingEl.style.cssText = 'color: #9ca3af; font-style: italic;';
+      thinkingEl.textContent = 'Analyzing...';
+      response.appendChild(thinkingEl);
+
+      // Simulate command execution
+      let result;
+      const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+      try {
+        // Parse command
+        if (command.startsWith('/skill ')) {
+          const skillId = command.replace('/skill ', '').trim();
+          result = await handleSkillCommand(skillId);
+        } else if (command.startsWith('/help')) {
+          result = getHelpText();
+        } else if (command === '/status') {
+          result = getStatusText();
+        } else {
+          result = await handleChatCommand(command);
+        }
+      } catch (error) {
+        result = { success: false, error: error.message };
+      }
+
+      // Remove thinking indicator
+      setTimeout(() => {
+        const thinking = document.getElementById('thinking');
+        if (thinking) thinking.remove();
+      }, 500);
+
+      // Display result
+      setTimeout(() => {
+        if (result.success) {
+          addMessage('Claude: ' + (result.response || 'Command executed successfully!'), 'claude');
+        } else {
+          addMessage('Error: ' + (result.error || 'Unknown error'), 'error');
+        }
+        input.focus();
+      }, 1000);
+    }
+
+    async function handleSkillCommand(skillId) {
+      addMessage('Executing skill: ' + skillId, 'claude');
+
+      switch (skillId) {
+        case 'browser-automation':
+          return {
+            success: true,
+            response: 'Browser Automation skill activated!\n\nI can now:\n• Scrape websites for data\n• Fill out web forms\n• Extract tables and information\n• Capture screenshots\n\nExample: "Scrape the latest tech news from techcrunch.com"'
+          }
+        case 'web-search':
+          return {
+            success: true,
+            response: 'Web Search skill ready!\n\nI can search the web for information.\n\nExample: "Search for React Three Fiber tutorials"'
+          }
+        case 'hub-ui-builder':
+          return {
+            success: true,
+            response: 'Hub UI Builder skill activated!\n\nI can help design and build interactive UI components.\n\nExample: "Create a dashboard layout with charts"'
+          }
+        case 'skill-hunter':
+          return {
+            success: true,
+            response: '⚔️ Skill Hunter activated!\n\nI can discover and install new Claude Code skills.\n\nExample: "Install a git skills" or "Find a web browsing skill"'
+          }
+        default:
+          // Try to execute other skills
+          const skill = skills.find(s => s.id === skillId);
+          if (skill) {
+            return {
+              success: true,
+              response: `Skill "${skill.name}" is available!\n\nDescription: ${skill.desc}\n\nThis skill can be invoked with specific parameters.`
+            }
+          }
+          return {
+            success: false,
+            error: `Unknown skill: ${skillId}\n\nAvailable skills: browser-automation, web-search, hub-ui-builder, skill-hunter`
+          }
+      }
+    }
+
+    async function handleChatCommand(command) {
+      addMessage('Thinking about your request...', 'claude')
+
+      // Simulate AI processing
+      await new Promise(r => setTimeout(r, 1500));
+
+      return {
+        success: true,
+        response: `I understand you want to: "${command}"\n\nThis can be accomplished by:\n1. Using the appropriate skill\n2. Providing specific parameters\n3. Reviewing the results\n\nExample: For web tasks, use: /skill browser-automation\nFor searching: /skill web-search`
+      }
+    }
+
+    function getHelpText() {
+      return {
+        success: true,
+        response: `🤖 Claude Hub Commands:\n\n/skill <id> - Execute a specific skill\n   Examples: /skill browser-automation, /skill web-search\n\n/help - Show this help message\n/status - Show hub status\n\nGeneral Commands:\nType any request and I will process it!\n\nSkills Available:\n• browser-automation - Web scraping & forms\n• web-search - Web browsing & search\n• hub-ui-builder - Build interfaces\n• skill-hunter - Discover skills`
+      }
+    }
+
+    function getStatusText() {
+      const hubCount = skillCards.length;
+      return {
+        success: true,
+        response: `🧠 Claude Hub Status:\n\n• User: Salman Kabir (Rex / Supreme Leader)\n• Location: Seoul, South Korea\n• University: Sejong University\n• Active Skills: ${hubCount}\n• Platform: Web Interface\n• Mode: Interactive 3D\n\nHub is fully operational and ready to assist!`
+      }
+    }
+
+    function addMessage(text, sender) {
+      const response = document.getElementById('claude-response');
+
+      // Clear if too long
+      if (response.children.length > 10) {
+        response.removeChild(response.firstChild);
+      }
+
+      const div = document.createElement('div');
+      div.style.marginBottom = '10px';
+      div.style.padding = '8px 12px';
+      div.style.borderRadius = '8px';
+      div.style.fontSize = '0.875rem';
+      div.style.lineHeight = '1.4';
+
+      switch (sender) {
+        case 'user':
+          div.style.background = 'rgba(99,102,241,0.2)';
+          div.style.borderLeft = '3px solid #6366f1';
+          break
+        case 'claude':
+          div.style.background = 'rgba(255,255,255,0.05)';
+          div.style.borderLeft = '3px solid #34d399';
+          break
+        case 'error':
+          div.style.background = 'rgba(248,113,113,0.2)';
+          div.style.borderLeft = '3px solid #f87171';
+          break
+      }
+
+      div.innerHTML = text.replace(/\n/g, '<br>');
+      response.appendChild(div);
+      response.scrollTop = response.scrollHeight;
+    }
+
+    function toggleCommandPanel() {
+      const panel = document.getElementById('claude-panel');
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    }
+
+    // Initialize
+    initializeSkillCards();
+    loadCommandHistory();
+
+    function initializeSkillCards() {
+      document.querySelectorAll('.skill-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          const skillId = card.dataset.skill;
+          if (skillId) {
+            executeSkill(skillId);
+          }
+        });
+        card.addEventListener('mouseenter', () => { autoRotateSpeed = 0.008; });
+        card.addEventListener('mouseleave', () => { autoRotateSpeed = 0.001; });
+      });
+    }
+
+    function loadCommandHistory() {
+      const input = document.getElementById('claude-input');
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (commandIndex >= 0) {
+            input.value = commandHistory[commandIndex];
+          }
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          commandIndex = Math.min(commandIndex + 1, commandHistory.length);
+          input.value = commandIndex < commandHistory.length ? commandHistory[commandIndex] : '';
+        }
+      });
+    }
+
+    document.getElementById('claude-input').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') executeClaudeCommand();
+    });
+
+    async function executeSkill(skillId) {
+      const response = document.getElementById('claude-response');
+      addMessage(`Executing skill: ${skillId}`, 'claude');
+
+      const result = await handleSkillCommand(skillId);
+      setTimeout(() => {
+        addMessage('Claude: ' + (result.response || 'Skill ready!'), 'claude');
+      }, 1000);
+    }
+
+    // Animation loop
+    const clock = new THREE.Clock();
+    let autoRotateSpeed = 0.001;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      hub.rotation.y += 0.002;
+      hub.scale.setScalar(1 + Math.sin(elapsed * 2) * 0.02);
+
+      skillCards.forEach(({ group, index }) => {
+        const orbitRadius = 2.8;
+        const angle = (index / skillCards.length) * Math.PI * 2 + elapsed * autoRotateSpeed;
+        group.position.set(
+          Math.cos(angle) * orbitRadius,
+          Math.sin(elapsed * 0.5 + index) * 0.1,
+          Math.sin(angle) * orbitRadius
+        );
+        const scale = 1 + Math.sin(elapsed * 3 + index) * 0.05;
+        group.scale.setScalar(scale);
+      });
+
+      stars.rotation.y += 0.0002;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Hide loading
+    setTimeout(() => {
+      document.getElementById('loading').style.display = 'none';
+    }, 1000);
+
+    // Resize handling
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Theme toggle
+    const themeToggle = document.querySelector('.theme-toggle button');
+    if (themeToggle) {
+      themeToggle.addEventListener('click', () => {
+        document.body.classList.toggle('light');
+        const isLight = document.body.classList.contains('light');
+        renderer.setClearColor(isLight ? 0xf8fafc : 0x0a0a1a, 0);
+      });
+    }
+
+    console.log('🚀 Claude Hub 3D Interface Loaded');
+    console.log('User: Salman Kabir (Rex / Supreme Leader Salman)');
+    console.log('Ready to interact with Claude Code!');
+  </script>
+</body>
+</html>

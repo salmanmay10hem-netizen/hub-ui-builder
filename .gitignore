@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+target/
+*.exe
+*.msi
+*.dmg
+*.AppImage
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*

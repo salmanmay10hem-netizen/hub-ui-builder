@@ -1,0 +1,41 @@
+{
+  "name": "claude-hub-desktop",
+  "version": "1.0.0",
+  "description": "Professional social-media-style hub interface for Claude Code - Desktop app with Instagram/Facebook/Pinterest UX",
+  "main": "src-tauri/main.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "tauri": "tauri dev",
+    "tauri-build": "tauri build",
+    "tauri-release": "tauri build --release"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.11.0",
+    "@emotion/styled": "^11.11.0",
+    "@heroicons/react": "^2.0.18",
+    "@react-three/fiber": "^8.15.3",
+    "@react-three/drei": "^9.77.0",
+    "framer-motion": "^11.0.0",
+    "gsap": "^3.12.4",
+    "lucide-react": "^0.315.0",
+    "masonry-react": "^1.3.2",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0",
+    "react-router-dom": "^6.22.0",
+    "react-query": "^3.39.3",
+    "zustand": "^4.5.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@types/node": "^20.10.0",
+    "@vitejs/plugin-react": "^4.2.0",
+    "typescript": "^5.4.0",
+    "vite": "^5.2.0"
+  },
+  "devCapabilities": {
+    "tauri": true
+  }
+}
